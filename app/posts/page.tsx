@@ -1,5 +1,6 @@
 'use client'
 
+import axios from 'axios'
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 
@@ -16,42 +17,28 @@ export default function PostsPage() {
     const [editedTitle, setEditedTitle] = useState('')
     const [editedBody, setEditedBody] = useState('')
     const [deletingPostId, setDeletingPostId] = useState<number | null>(null)
+    const fetchRecords = async () => {
+        try {
+            const response = await axios.get('https://jsonplaceholder.typicode.com/posts')
+            const limitedPosts = response.data.slice(0, 10)
+
+            const params = new URLSearchParams(window.location.search)
+            const postsParam = params.get('posts')
+            const extraPosts: Post[] = postsParam ? JSON.parse(postsParam) : []
+
+            setPosts([...extraPosts, ...limitedPosts])
+        } catch (error) {
+            console.error('Error fetching posts:', error)
+        } finally {
+            setLoading(false)
+        }
+    }
+
 
     useEffect(() => {
-        let mounted = true;
 
-        async function fetchPosts() {
-            const res = await fetch('https://jsonplaceholder.typicode.com/posts');
-            const data = await res.json();
-            if (!mounted) return;
-
-            //  Check localStorage for newly added post
-            const storedPost = localStorage.getItem('newPost');
-            let extraPosts: Post[] = [];
-
-            if (storedPost) {
-                const parsedPost: Post = JSON.parse(storedPost);
-                extraPosts = [parsedPost]; // Put at top
-                localStorage.removeItem('newPost');
-            }
-
-            //  Merge new post with API posts
-            setPosts([...extraPosts, ...data.slice(0, 10)]);
-            setLoading(false);
-        }
-
-        fetchPosts();
-        return () => {
-            mounted = false;
-        };
+        fetchRecords()
     }, []);
-
-    //  Persist updates when posts change
-    useEffect(() => {
-        if (posts.length > 0) {
-            localStorage.setItem('posts', JSON.stringify(posts));
-        }
-    }, [posts]);
 
     const handleUpdatePost = (id: number) => {
         setPosts((prev) =>
@@ -63,15 +50,9 @@ export default function PostsPage() {
     }
 
     const handleDeletePost = (id: number) => {
-        setPosts(prev => {
-            const updated = prev.filter(post => post.id !== id);
-            localStorage.setItem('posts', JSON.stringify(updated));
-            return updated;
-        });
+        setPosts(prev => prev.filter(post => post.id !== id))
         setDeletingPostId(null)
     }
-
-
 
     return (
         <div className="p-8 max-w-3xl mx-auto">
